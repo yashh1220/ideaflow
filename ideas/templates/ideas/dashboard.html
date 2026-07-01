@@ -1,0 +1,252 @@
+{% extends 'ideas/base.html' %}
+
+{% block title %}Dashboard | IdeaFlow - Sleek Idea Dashboard{% endblock %}
+
+{% block content %}
+<!-- Statistics Row -->
+<section class="stats-section">
+    <div class="stat-card total-stats">
+        <div class="stat-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Total Ideas</span>
+            <span class="stat-value">{{ total_ideas }}</span>
+        </div>
+    </div>
+    <div class="stat-card draft-stats">
+        <div class="stat-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Drafts</span>
+            <span class="stat-value">{{ drafts_count }}</span>
+        </div>
+    </div>
+    <div class="stat-card progress-stats">
+        <div class="stat-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">In Progress</span>
+            <span class="stat-value">{{ in_progress_count }}</span>
+        </div>
+    </div>
+    <div class="stat-card completed-stats">
+        <div class="stat-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        </div>
+        <div class="stat-info">
+            <span class="stat-label">Completed</span>
+            <span class="stat-value">{{ completed_count }}</span>
+        </div>
+    </div>
+</section>
+
+<!-- Filter & Search Bar -->
+<section class="filter-section">
+    <form method="GET" action="{% url 'dashboard' %}" class="filter-form">
+        <div class="search-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-icon"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" name="q" placeholder="Search ideas..." value="{{ search_query }}">
+        </div>
+
+        <div class="filter-controls">
+            <div class="select-wrapper">
+                <select name="category" onchange="this.form.submit()">
+                    <option value="">All Categories</option>
+                    {% for cat_val, cat_name in categories %}
+                        <option value="{{ cat_val }}" {% if category_filter == cat_val %}selected{% endif %}>{{ cat_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="select-wrapper">
+                <select name="status" onchange="this.form.submit()">
+                    <option value="">All Statuses</option>
+                    {% for stat_val, stat_name in statuses %}
+                        <option value="{{ stat_val }}" {% if status_filter == stat_val %}selected{% endif %}>{{ stat_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            {% if search_query or category_filter or status_filter %}
+                <a href="{% url 'dashboard' %}" class="btn btn-secondary clear-filters-btn">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</section>
+
+<!-- Ideas Grid -->
+<section class="ideas-section">
+    {% if ideas %}
+        <div class="ideas-grid">
+            {% for idea in ideas %}
+                <div class="idea-card">
+                    <div class="idea-card-header">
+                        <div class="idea-badges">
+                            <span class="badge badge-category cat-{{ idea.category }}">
+                                {{ idea.get_category_display }}
+                            </span>
+                            <span class="badge badge-status status-{{ idea.status }}">
+                                {{ idea.get_status_display }}
+                            </span>
+                        </div>
+                        <div class="idea-actions">
+                            <button class="action-btn edit-btn" title="Edit Idea" onclick="openEditModal('{{ idea.id }}', '{{ idea.title|escapejs }}', '{{ idea.description|escapejs }}', '{{ idea.category }}', '{{ idea.status }}')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                            </button>
+                            <form action="{% url 'delete_idea' idea.id %}" method="POST" class="delete-form" onsubmit="return confirm('Are you sure you want to delete this idea?');">
+                                {% csrf_token %}
+                                <button type="submit" class="action-btn delete-btn" title="Delete Idea">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    <h3 class="idea-title">{{ idea.title }}</h3>
+                    <p class="idea-description">{{ idea.description|default:"No description provided."|linebreaksbr }}</p>
+                    <div class="idea-card-footer">
+                        <span class="idea-date">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                            {{ idea.created_at|date:"M d, Y H:i" }}
+                        </span>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            </div>
+            <h3>No ideas found</h3>
+            <p>Ready to spark some creativity? Capture your first idea now.</p>
+            <button class="btn btn-primary" onclick="document.getElementById('createModal').style.display='flex'">
+                Create First Idea
+            </button>
+        </div>
+    {% endif %}
+</section>
+
+<!-- Create Modal -->
+<div class="modal" id="createModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Add New Idea</h2>
+            <button class="close-btn" onclick="document.getElementById('createModal').style.display='none'">&times;</button>
+        </div>
+        <form action="{% url 'create_idea' %}" method="POST" class="modal-form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="id_title">Idea Title</label>
+                <input type="text" id="id_title" name="title" required placeholder="What's your next big project?">
+            </div>
+            <div class="form-group">
+                <label for="id_description">Description (Details)</label>
+                <textarea id="id_description" name="description" rows="4" placeholder="Flesh out your idea here..."></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="id_category">Category</label>
+                    <select id="id_category" name="category">
+                        {% for cat_val, cat_name in categories %}
+                            <option value="{{ cat_val }}">{{ cat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="id_status">Status</label>
+                    <select id="id_status" name="status">
+                        {% for stat_val, stat_name in statuses %}
+                            <option value="{{ stat_val }}">{{ stat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('createModal').style.display='none'">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Idea</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Modal -->
+<div class="modal" id="editModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>Edit Idea</h2>
+            <button class="close-btn" onclick="document.getElementById('editModal').style.display='none'">&times;</button>
+        </div>
+        <form id="editForm" action="" method="POST" class="modal-form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="edit_title">Idea Title</label>
+                <input type="text" id="edit_title" name="title" required>
+            </div>
+            <div class="form-group">
+                <label for="edit_description">Description</label>
+                <textarea id="edit_description" name="description" rows="4"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit_category">Category</label>
+                    <select id="edit_category" name="category">
+                        {% for cat_val, cat_name in categories %}
+                            <option value="{{ cat_val }}">{{ cat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="edit_status">Status</label>
+                    <select id="edit_status" name="status">
+                        {% for stat_val, stat_name in statuses %}
+                            <option value="{{ stat_val }}">{{ stat_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('editModal').style.display='none'">Cancel</button>
+                <button type="submit" class="btn btn-primary">Update Idea</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Event listeners for Modals
+    document.getElementById('openCreateModalBtn').addEventListener('click', function() {
+        document.getElementById('createModal').style.display = 'flex';
+    });
+
+    // Close modals if clicking outside content
+    window.addEventListener('click', function(event) {
+        const createModal = document.getElementById('createModal');
+        const editModal = document.getElementById('editModal');
+        if (event.target === createModal) {
+            createModal.style.display = 'none';
+        }
+        if (event.target === editModal) {
+            editModal.style.display = 'none';
+        }
+    });
+
+    // Populate and open edit modal
+    function openEditModal(id, title, description, category, status) {
+        const editForm = document.getElementById('editForm');
+        // Update form action dynamically
+        editForm.action = "/update/" + id + "/";
+        
+        // Fill fields
+        document.getElementById('edit_title').value = title;
+        document.getElementById('edit_description').value = description;
+        document.getElementById('edit_category').value = category;
+        document.getElementById('edit_status').value = status;
+        
+        // Show modal
+        document.getElementById('editModal').style.display = 'flex';
+    }
+</script>
+{% endblock %}
